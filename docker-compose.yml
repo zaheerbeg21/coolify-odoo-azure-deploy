@@ -1,0 +1,49 @@
+version: "3.9"
+
+services:
+  odoo:
+    build: .
+    container_name: odoo-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - HOST=db
+      - PORT=5432
+      - USER=${POSTGRES_USER}
+      - PASSWORD=${POSTGRES_PASSWORD}
+      - ODOO_RC=/etc/odoo/odoo.conf
+    volumes:
+      - odoo_filestore:/var/lib/odoo
+      - odoo_logs:/var/log/odoo
+    # Port handled by Coolify/Traefik — no host mapping needed
+    networks:
+      - odoo-network
+
+  db:
+    image: postgres:16
+    container_name: odoo-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB:-odoo}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - odoo-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  odoo-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  odoo_filestore:
+  odoo_logs:
